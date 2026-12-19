@@ -31,6 +31,9 @@ Everything is on its newest stable release.
 - **CI:** actions/setup-java 6.3.0, actions/upload-artifact 7.0.2 and gradle/actions 6.5.0, all pinned
   by commit SHA.
 - **Dependabot** now skips only new major AGP versions; the earlier holds are gone.
+- **Dependency submission:** a new workflow sends GitHub the full resolved dependency graph on every push
+  to `main` and weekly, so Dependabot alerts also cover indirect libraries. Guava's advisory raised no
+  alert before, because Guava comes in through Media3.
 
 ### Changed
 - **Now playing seek bar** uses Compose's current slider API (no visible change).

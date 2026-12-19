@@ -312,6 +312,7 @@ These check every change; none of it ships in the app.
 | `actions/setup-java` | v6.3.0 (`d1374f8a…`) | Installs Temurin JDK 21. |
 | `gradle/actions/setup-gradle` | v6.5.0 (`e8fca55a…`) | Sets up Gradle and its cache. The build then runs the unit tests (debug and release), lint (debug and release) and an R8-shrunk release build. |
 | `actions/upload-artifact` | v7.0.2 (`cf430e03…`) | Keeps the test and lint reports for 14 days. |
+| `gradle/actions/dependency-submission` | v6.5.0 (`e8fca55a…`) | **Dependency submission** workflow (`.github/workflows/dependency-submission.yml`): on every push to `main` and weekly, sends GitHub the full resolved dependency graph, so Dependabot alerts cover transitive libraries too (Guava's advisory in 0.8.0 came in through Media3 and raised no alert before). It runs only for code on `main`, with `contents: write` for the submission. |
 | GitHub CodeQL | Default setup, `default` query suite | Code scanning of the Java/Kotlin code and the workflows, on every push, pull request and weekly. |
 | Dependabot | Weekly | Version-update pull requests for Gradle dependencies and GitHub Actions, plus alerts and security updates. The one ignore rule is in [section 9](#9-held-back-versions). |
 | OSV | [osv.dev](https://osv.dev) batch API | Known-vulnerability check of the resolved libraries, run when this page is regenerated. |

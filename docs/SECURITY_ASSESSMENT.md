@@ -211,6 +211,7 @@ item is rebuilt from a validated item ID. A request for more than 500 items is c
 | CI with read-only permissions, no secrets; tests, lint and a release build on every push and PR | On (first runs passed) |
 | Dependabot version updates (only new major AGP versions are skipped) | On |
 | Dependabot alerts and security updates | On |
+| Full dependency graph (including transitive libraries) submitted to GitHub, so Dependabot alerts cover them | On (0.8.0, `dependency-submission.yml`) |
 | `.gitignore` excludes local config, build output, keystores, signing properties, Play keys and backups | On |
 | Commits use the owner's GitHub no-reply address | On |
 | Private vulnerability reporting | On |
@@ -285,6 +286,12 @@ The app's own code needed only the two Compose deprecation fixes below. The merg
 - Lint shows 0 errors; the only warning is `OldTargetApi` (targetSdk 36, deliberately).
 - The R8 release build passes, with no Kotlin compiler warnings or Gradle deprecations.
 - `docs/DEPENDENCIES.md` was regenerated from the build and re-verified row by row.
+
+**Why GitHub didn't flag D8-1:** Dependabot alerts only saw the libraries declared in the build files,
+and Guava is transitive. 0.8.0 adds a dependency-submission workflow that sends the full resolved graph
+on every push to `main` and weekly, so such advisories now raise alerts. A weekly maintenance run (a
+scheduled Claude Code task on the owner's PC) also repeats this whole review and opens a pull request
+for anything it finds.
 
 ### 6.0a Review 6 (0.7.1): full audit
 

@@ -60,6 +60,10 @@ Run all of these before every change is merged:
 - **Reports:** saved as an artifact of the run.
 - **Permissions:** read-only (`contents: read`), and no secrets.
 
+**Dependency submission** (`.github/workflows/dependency-submission.yml`) sends GitHub the full resolved
+dependency graph on every push to `main` and weekly, so Dependabot alerts also cover indirect libraries
+(such as Guava, which comes in through Media3).
+
 Dependabot (`.github/dependabot.yml`) opens weekly update pull requests for Gradle and GitHub Actions
 dependencies. It skips only new major AGP versions, which are done deliberately as migrations. The workflow's actions are pinned to commit SHAs, with a version comment Dependabot updates.
 
