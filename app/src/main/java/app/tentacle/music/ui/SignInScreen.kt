@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,7 +47,6 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.tentacle.music.Account
 import app.tentacle.music.BuildConfig
@@ -59,8 +61,9 @@ fun SignInScreen(account: Account, onSignedIn: () -> Unit, contentPadding: Paddi
     val focus = LocalFocusManager.current
     var server by rememberSaveable { mutableStateOf(account.prefs.serverUrl) }
     var user by rememberSaveable { mutableStateOf(account.prefs.userName) }
-    // The password is deliberately not saveable: it isn't written to saved instance state.
-    var password by remember { mutableStateOf("") }
+    // The password is deliberately not saveable (plain remember, not rememberTextFieldState): it isn't
+    // written to saved instance state.
+    val password = remember { TextFieldState() }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var insecureConfirmedFor by remember { mutableStateOf<String?>(null) }
@@ -75,9 +78,10 @@ fun SignInScreen(account: Account, onSignedIn: () -> Unit, contentPadding: Paddi
         status = null
         offerTailscale = false
         scope.launch {
-            when (val result = account.signIn(server, user, password, allowInsecure = insecureConfirmedFor == server)) {
+            val entered = password.text.toString()
+            when (val result = account.signIn(server, user, entered, allowInsecure = insecureConfirmedFor == server)) {
                 Account.SignInResult.SignedIn -> {
-                    password = ""
+                    password.clearText()
                     onSignedIn()
                 }
                 is Account.SignInResult.Failed -> {
@@ -130,12 +134,15 @@ fun SignInScreen(account: Account, onSignedIn: () -> Unit, contentPadding: Paddi
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
             )
-            OutlinedTextField(
-                value = password, onValueChange = { password = it },
-                label = { Text("Password (not stored)") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
+            // A secure text field: the password can't be copied or cut out of it, and each character is
+            // shown only briefly as it's typed (as the system's own password fields do).
+            OutlinedSecureTextField(
+                state = password,
+                label = { Text("Password (not stored)") },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false,
+                ),
+                onKeyboardAction = { submit() },
                 modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

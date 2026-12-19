@@ -1,0 +1,37 @@
+# Sends GitHub the full resolved dependency graph, including transitive libraries (for example Guava,
+# which comes in through Media3). Without it, Dependabot alerts only see the libraries declared in the
+# build files, so a vulnerable indirect dependency raises no alert.
+name: Dependency submission
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1" # weekly (Monday 06:17 UTC), so new advisories match against current versions
+  workflow_dispatch:
+
+# Submitting the graph needs write access to the dependency graph (contents: write). This workflow runs
+# only for code already on main (never for pull requests), so no unreviewed code gets the token.
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-submission
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Resolves every configuration with the wrapper's Gradle and submits the graph to GitHub.
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0

@@ -8,9 +8,9 @@ Building, testing, debugging and releasing Tentacle. For how the code fits toget
 | Tool | Version | Notes |
 |---|---|---|
 | Android Studio | Any recent version | Bundles the SDK manager. Its own JDK may be too new (see next row). |
-| JDK | **17 or 21** | Set **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK**. JDK 25 (bundled with recent Android Studio) is too new for Gradle 8.14. |
-| Android SDK | Platform 36, Build-Tools 35.0.0 | Installed automatically on first build if missing. |
-| Gradle | 8.14.5 (via the wrapper) | Don't install Gradle separately. The wrapper downloads and verifies it. |
+| JDK | **17 or newer** (21 recommended) | Set **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK**. AGP 9.5 needs at least 17. |
+| Android SDK | Platform 37.2, Build-Tools 36.0.0 | Installed automatically on first build if missing (the licences must be accepted once, for example through Android Studio's SDK Manager). |
+| Gradle | 9.9.4 (via the wrapper) | Don't install Gradle separately. The wrapper downloads and verifies it. |
 
 ## Building
 
@@ -35,6 +35,8 @@ Run all of these before every change is merged:
 
 ```bash
 ./gradlew testDebugUnitTest testReleaseUnitTest   # unit tests (debug and release variants)
+                                                  # (AGP 9 makes only debug ones by default; gradle.properties
+                                                  #  sets android.onlyEnableUnitTestForTheTestedBuildType=false)
 ./gradlew lintDebug lintRelease                   # Android lint; any error fails the build
 ```
 
@@ -58,9 +60,12 @@ Run all of these before every change is merged:
 - **Reports:** saved as an artifact of the run.
 - **Permissions:** read-only (`contents: read`), and no secrets.
 
+**Dependency submission** (`.github/workflows/dependency-submission.yml`) sends GitHub the full resolved
+dependency graph on every push to `main` and weekly, so Dependabot alerts also cover indirect libraries
+(such as Guava, which comes in through Media3).
+
 Dependabot (`.github/dependabot.yml`) opens weekly update pull requests for Gradle and GitHub Actions
-dependencies. It skips Compose BOMs and `androidx.core` versions that need compileSdk 37, and AGP major
-versions. The workflow's actions are pinned to commit SHAs, with a version comment Dependabot updates.
+dependencies. It skips only new major AGP versions, which are done deliberately as migrations. The workflow's actions are pinned to commit SHAs, with a version comment Dependabot updates.
 
 **Repository security settings** are applied by `scripts/github-hardening.ps1`:
 - Dependabot alerts and security updates,
@@ -163,9 +168,14 @@ adb shell dumpsys media_session
 - **Logging:** no personal data in logs. Use `JellyfinApi.warn` for errors (type only in release) and
   `JellyfinApi.debugLogging()` to gate diagnostics.
 - **Test data:** no real server addresses, usernames, device names or IDs in tests, docs or comments.
-- **Upgrading libraries:** check the library's `aar-metadata.properties` for `minCompileSdk` and
-  `minAndroidGradlePluginVersion` first. That's why Compose is held at BOM 2026.06.01. After upgrading,
-  update [DEPENDENCIES.md](DEPENDENCIES.md) and re-run the vulnerability check.
+- **Upgrading libraries:**
+  - **Requirements:** check the library's `aar-metadata.properties` for `minCompileSdk` and
+    `minAndroidGradlePluginVersion` first (the build's `checkDebugAarMetadata` task also enforces them).
+  - **New Kotlin version:** check that the release build doesn't print "An error occurred when parsing
+    kotlin metadata" (R8 too old for it).
+  - **Kotlin version:** with AGP 9's built-in Kotlin, the Kotlin version is the Compose compiler plugin's
+    version in `build.gradle.kts`.
+  - **Afterwards:** update [DEPENDENCIES.md](DEPENDENCIES.md) and re-run the vulnerability check.
 
 ## Releasing
 
