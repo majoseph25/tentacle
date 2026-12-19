@@ -2,6 +2,39 @@
 
 All notable changes to Tentacle. Versions follow `versionName` / `versionCode` in `app/build.gradle.kts`.
 
+## 0.8.0 (build 15) — 2026-12-19
+
+### Security
+- **Guava advisory fixed.** Guava (inside the app via Media3) had a new high-severity advisory,
+  GHSA-xxph-c9ww-hj94 / CVE-2026-102554: deserializing crafted data could exhaust memory. Tentacle never
+  deserializes Java objects, so the practical risk was low. Guava is now required at 33.8.0-android
+  (fixed in 33.7.2). No library in the app has a known vulnerability (OSV, 2026-12-19). Details are in the
+  [security assessment](docs/SECURITY_ASSESSMENT.md#60-dependency-update-080).
+- **Secure password field.** Sign-in uses Material 3's secure text field: the password can't be copied
+  out of it, and each character shows only briefly.
+
+### Dependencies
+Everything is on its newest stable release.
+- **Toolchain:** Android Gradle Plugin 8.13.2 → **9.5.3**, Gradle 8.14.5 → **9.9.4**, Kotlin 2.3.21 →
+  **2.5.0**.
+  - AGP 9 compiles Kotlin itself, so the separate Kotlin Android plugin is gone.
+  - compileSdk is now **37.2** (needed by the new AndroidX libraries).
+  - targetSdk stays at 36, as Google Play requires.
+- **Libraries:**
+  - Compose BOM 2026.06.01 → **2026.12.00** (Compose 1.13, Material 3 1.5),
+  - androidx.core 1.17.0 → **1.20.0**,
+  - Lifecycle 2.10.0 → **2.11.1**,
+  - Activity 1.12.4 → **1.13.1**,
+  - OkHttp 4.12.0 → **5.5.1**.
+
+  The app now ships 121 libraries instead of 130, all Apache-2.0.
+- **CI:** actions/setup-java 6.3.0, actions/upload-artifact 7.0.2 and gradle/actions 6.5.0, all pinned
+  by commit SHA.
+- **Dependabot** now skips only new major AGP versions; the earlier holds are gone.
+
+### Changed
+- **Now playing seek bar** uses Compose's current slider API (no visible change).
+
 ## 0.7.2 (build 14) — 2026-10-02
 
 ### Added
@@ -15,7 +48,7 @@ All notable changes to Tentacle. Versions follow `versionName` / `versionCode` i
 ### Security (sixth review)
 Full audit of the app, the release APK, the git history and the GitHub settings: no high- or
 medium-severity issues. Details are in the
-[security assessment](docs/SECURITY_ASSESSMENT.md#60-review-6-071-full-audit).
+[security assessment](docs/SECURITY_ASSESSMENT.md#60a-review-6-071-full-audit).
 - **Deeply nested server replies are refused.** A reply nested thousands of levels deep (from a hostile
   server, or tampered plain-HTTP traffic) could overflow the JSON parser and crash the app during sign-in.
   Replies nested more than 64 levels are now rejected before parsing.
@@ -52,7 +85,7 @@ medium-severity issues. Details are in the
 
 ### Security (fifth review)
 Full audit of the app, build and CI: no high-severity issues. Details are in the
-[security assessment](docs/SECURITY_ASSESSMENT.md#60a-review-5-063-full-audit).
+[security assessment](docs/SECURITY_ASSESSMENT.md#60b-review-5-063-full-audit).
 - **"Add to queue" capped** (medium). A single request could expand into tens of thousands of songs and
   hundreds of server requests. The total added is now capped at 500 songs.
 - **Voice queries capped** at 100 characters, like the search bar.

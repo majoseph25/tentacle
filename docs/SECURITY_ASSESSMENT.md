@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **App** | Tentacle 0.7.2 (build 14), Android |
+| **App** | Tentacle 0.8.0 (build 15), Android |
 | **Reviews** | Six full reviews (2026-09-27 to 2026-10-02), plus assessments of every change in between, and GitHub code scanning |
-| **Last updated** | 2026-10-02 |
+| **Last updated** | 2026-12-19 |
 | **Performed by** | Claude (Anthropic's AI model), working in [Claude Code](https://claude.com/claude-code) for the project owner, Mark Joseph |
-| **Current status** | 0 open findings (1 optional owner action, [8.3](#83-before-a-public-or-store-release)) · 0 open code scanning alerts · 40 / 40 tests pass · 0 known vulnerabilities in 130 shipped libraries |
+| **Current status** | 0 open findings (1 optional owner action, [8.3](#83-before-a-public-or-store-release)) · 0 open code scanning alerts · 40 / 40 tests pass · 0 known vulnerabilities in 121 shipped libraries (2026-12-19) |
 
 > **Please read this first.** These reviews were carried out by an AI assistant: code review, static
 > analysis, dependency scanning, build inspection and testing on one phone. They are **not** a professional
@@ -55,6 +55,7 @@ plays. The main protections:
 | — | 2026-09-30 | 0.6.1–0.6.2 | GitHub code scanning (CodeQL): 5 alerts, one input, none exploitable | 5 (hardening) | 0 | 0 |
 | 5 | 2026-10-01 | 0.6.3 | Full audit of the whole app, build and CI | 6 (1 medium, 3 low, 2 info) | 2 | 0 |
 | 6 | 2026-10-02 | 0.7.1 | Full audit: app, release APK, git history, GitHub settings | 4 (2 low, 2 info) | 0 | 0 (1 optional owner action) |
+| — | 2026-12-19 | 0.8.0 | Dependency and toolchain update; Guava advisory | 1 (low for Tentacle) | 0 | 0 |
 
 Version 0.3.0 replaced the original remote-control design, so several early findings are now **obsolete**:
 the code they concerned no longer exists. They're marked as such in [section 6](#6-findings).
@@ -156,7 +157,8 @@ item is rebuilt from a validated item ID. A request for more than 500 items is c
 
 ### 5.3 Credentials and storage
 
-- **Password:** masked, used once, held only in memory (not in saved screen state), and never stored.
+- **Password:** entered in a secure text field (0.8.0: it can't be copied or cut out, and each character
+  shows only briefly), used once, held only in memory (not in saved screen state), and never stored.
 - **Token:** validated on sign-in (`[A-Za-z0-9._~-]{16,512}`) and stored in app-private preferences.
 - **Backups:** all app data is excluded from cloud backup and device-to-device transfer.
 - **Sign-out:** stops playback, deletes the token, saved queue and cached artwork, and revokes the token on
@@ -194,7 +196,8 @@ item is rebuilt from a validated item ID. A request for more than 500 items is c
 
 ### 5.6 Build and release
 
-- **Release build:** not debuggable, R8 code and resource shrinking, `targetSdk` 36.
+- **Release build:** not debuggable, R8 code and resource shrinking, `targetSdk` 36. Built with AGP 9.5.3
+  (R8 9.5.29), Gradle 9.9.4 and Kotlin 2.5.0 since 0.8.0.
 - **Permissions:** `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` and
   `ACCESS_NETWORK_STATE` (the last added by Media3). No storage, location, contacts, camera or microphone.
 - **Lint** errors fail the build, in both variants.
@@ -206,7 +209,7 @@ item is rebuilt from a validated item ID. A request for more than 500 items is c
 | Gradle wrapper verified by SHA-256 (`distributionSha256Sum`) and by CI's wrapper validation | On |
 | GitHub Actions pinned to full commit SHAs of their latest releases (checkout v7.0.1, setup-java v6.0.1, upload-artifact v7.0.1, gradle/actions v6.4.0) | On |
 | CI with read-only permissions, no secrets; tests, lint and a release build on every push and PR | On (first runs passed) |
-| Dependabot version updates, skipping versions that need compileSdk 37 / AGP 9 | On |
+| Dependabot version updates (only new major AGP versions are skipped) | On |
 | Dependabot alerts and security updates | On |
 | `.gitignore` excludes local config, build output, keystores, signing properties, Play keys and backups | On |
 | Commits use the owner's GitHub no-reply address | On |
@@ -256,7 +259,34 @@ Added in 0.6.0 for servers that are reachable only through Tailscale away from h
 Severity is the impact on a user of the app. Every finding below is **resolved**. "Obsolete" means the
 affected code was removed when the app became a standalone player in 0.3.0.
 
-### 6.0 Review 6 (0.7.1): full audit
+### 6.0 Dependency update (0.8.0)
+
+On 2026-12-19, every library, plugin, tool and CI action was checked for known vulnerabilities (OSV) and
+moved to its newest stable release:
+- **Toolchain:** AGP 9.5.3, Gradle 9.9.4, Kotlin 2.5.0 with AGP's built-in Kotlin, compileSdk 37.2.
+- **Libraries:** Compose BOM 2026.12.00, androidx.core 1.20.0, Lifecycle 2.11.1, Activity 1.13.1,
+  OkHttp 5.5.1.
+- **CI actions:** setup-java 6.3.0, upload-artifact 7.0.2, gradle/actions 6.5.0.
+
+The app's own code needed only the two Compose deprecation fixes below. The merged manifest
+(permissions, components, flags) is unchanged.
+
+| ID | Severity | Finding | Resolution |
+|---|---|---|---|
+| D8-1 | High upstream; **Low** for Tentacle | **Guava 33.3.1-android** (pulled in by Media3 and kotlinx-coroutines-guava) is affected by GHSA-xxph-c9ww-hj94 / CVE-2026-102554, published 2026-10-27. Java-deserializing a crafted `CompactHashMap`, `CompactHashSet` or `MapMakerInternalMap` forces a huge allocation and an `OutOfMemoryError`. Tentacle never deserializes Java objects (no `ObjectInputStream`, `Serializable` or `getSerializable`), so it could only be reached through a framework path, and the impact is a crash (denial of service), not code execution | A Gradle constraint requires **Guava 33.8.0-android** (fixed in 33.7.2). Media3 1.11.1, still the newest, asks for 33.3.1. OSV after the update: 0 of 121 shipped libraries vulnerable |
+| D8-2 | Improvement | **Sign-in password field.** It used Compose's now-deprecated `PasswordVisualTransformation` | Replaced by Material 3's `OutlinedSecureTextField`: the password can't be copied or cut out of the field, each character shows only briefly, and autocorrect is off. It's still not saveable and never stored |
+| D8-3 | Info | **Toolchain holds ended.** The holds recorded as R-6 (OkHttp 4, Compose BOM 2026.06, androidx.core < 1.19, Kotlin 2.3) all waited on AGP 9 | All lifted. AGP 9.5.3 bundles R8 9.5.29, which reads Kotlin 2.5 metadata: the release build is clean, unlike Kotlin 2.4 on AGP 8.13. Dependabot now skips only new major AGP versions |
+
+**Checks:**
+- Gradle 9.9.4's distribution and wrapper JAR checksums match Gradle's published values (and
+  Dependabot's PR #33).
+- Every CI action SHA matches its release tag.
+- Unit tests pass in debug and release.
+- Lint shows 0 errors; the only warning is `OldTargetApi` (targetSdk 36, deliberately).
+- The R8 release build passes, with no Kotlin compiler warnings or Gradle deprecations.
+- `docs/DEPENDENCIES.md` was regenerated from the build and re-verified row by row.
+
+### 6.0a Review 6 (0.7.1): full audit
 
 **Scope:**
 - every change since review 5, line by line: 0.6.4's app icon, and 0.7.0's Android Auto A–Z lists and
@@ -300,7 +330,7 @@ No high- or medium-severity issues were found.
   it.
 - **Secret scanning for non-provider patterns.** It needs GitHub Advanced Security.
 
-### 6.0a Review 5 (0.6.3): full audit
+### 6.0b Review 5 (0.6.3): full audit
 
 **Scope:**
 - every source file,
@@ -332,13 +362,14 @@ No high-severity issues were found.
 - **Network rules:** tokens only to the signed-in server, never in URLs, and no redirects followed.
 - **Inputs:** strict ID handling (canonical GUIDs for artwork), bounded image decoding, and overflow-safe paging.
 - **Tailscale:** requests carry no data; Tentacle only disconnects what it connected.
-- **Build and CI:** a release build that isn't debuggable and is shrunk with R8 at a compatible Kotlin version (2.3.21), with no diagnostic logging; the Gradle wrapper is pinned by checksum, and the CI actions are pinned by SHA and read-only.
+- **Build and CI:** a release build that isn't debuggable and is shrunk with R8 at a compatible Kotlin version (2.3.21 at the
+  time; 2.5.0 with R8 9.5.29 since 0.8.0), with no diagnostic logging; the Gradle wrapper is pinned by checksum, and the CI actions are pinned by SHA and read-only.
 
 **Recommendations, not done:**
 - **Gradle dependency verification** (`verification-metadata.xml`, which checks every downloaded library's checksum) would harden the build against a compromised repository. It needs regenerating on every dependency update.
 - **Instrumented UI tests** would cover what unit tests can't (R-7).
 
-### 6.0b GitHub code scanning (CodeQL, 0.6.1)
+### 6.0c GitHub code scanning (CodeQL, 0.6.1)
 
 CodeQL's first scan of the public repository reported five alerts. All five trace one input: the item ID
 in an artwork request (`ArtworkProvider.openFile`, from the requesting app's `content://` URI) flowing
@@ -356,7 +387,7 @@ CodeQL models Kotlin's `let` as passing its input straight through, so its re-sc
 reported all five alerts. 0.6.2 calls `canonicalItemId` directly. CodeQL's scan of `main` on 2026-09-30 found 0 results, and
 all five alerts are marked **fixed**.
 
-### 6.0c Tailscale feature (0.6.0 and 0.6.1)
+### 6.0d Tailscale feature (0.6.0 and 0.6.1)
 
 The new code (`Tailscale.kt`, and its use in the player service, Settings and sign-in) was reviewed
 before release against the threat model in [section 3](#3-threat-model).
@@ -472,7 +503,7 @@ Latest results (0.7.1):
 | Release APK | Not debuggable. No backup. Explicit network security config. targetSdk 36. Diagnostic code absent. Exported components as in [section 4](#4-attack-surface). |
 | Repository | No secrets or personal data: scanned before the first push, and the full git history again before going public |
 | CI on GitHub | Passing |
-| Code scanning (CodeQL) | 0 open alerts. The first scan's 5 alerts (all one input) were fixed in 0.6.2 ([6.0a](#60b-github-code-scanning-codeql-061)) |
+| Code scanning (CodeQL) | 0 open alerts. The first scan's 5 alerts (all one input) were fixed in 0.6.2 ([6.0a](#60c-github-code-scanning-codeql-061)) |
 | On the phone | Installs and runs. Streaming playback confirmed. The Songs crash (B4-1) and exit crash (B5-1) are fixed and re-tested. Phone screens checked by screenshot (dark mode). |
 | Android Auto (Desktop Head Unit, 2026-09-29) | Listed in the app list with its icon. Opens on Now playing without autoplaying (MA-1). Home, Albums (sort folders, year-grouped grid with artwork and placeholder icons) and an album page browse correctly. A song plays from the car. Shuffle and repeat toggle. The connection log shows Android Auto and the Google app allowed. No crashes. |
 | In a car (2026-09-29) | Playback and now-playing work, and steering-wheel buttons skip tracks. The app list needed **Unknown sources** (see [6.1](#61-after-review-4-050-and-051)). |
@@ -505,7 +536,7 @@ These need a phone, a car or the Desktop Head Unit. Unit tests can't cover them:
 | R-3 | Apps with notification access count as trusted | They can already control every media session on the phone (Android's design). This matches Google's reference app. |
 | R-4 | Google apps are recognized via the preinstalled Play services certificate | Phones without Play services fall back to the preinstalled/Play-installed rule; Android Auto needs Play services anyway. |
 | R-5 | No phone-side "Play X on Tentacle" voice command | An exported search activity would let any app start playback without the caller check. Voice works in Android Auto. |
-| R-6 | Some libraries are held back: OkHttp 4.12.0, Compose BOM 2026.06.01, androidx.core < 1.19, Kotlin 2.3.x (not 2.4) | None has a known vulnerability. Newer versions need AGP 9 / compileSdk 37, or are major upgrades best done as their own change. Kotlin 2.4 needs R8 9.1.29+, which only AGP 9 bundles; with AGP 8.13 the release build couldn't read its metadata, so 0.6.2 uses Kotlin 2.3.21, and Dependabot skips 2.4 until AGP 9. The owner closed Dependabot's OkHttp 5 and Gradle 9 proposals for now. |
+| R-6 | ~~Some libraries were held back until the move to AGP 9~~ | **Closed in 0.8.0:** every library, plugin, tool and CI action is on its newest stable release ([6.0](#60-dependency-update-080)). Only `targetSdk` stays at 36 on purpose (see [DEPENDENCIES.md](DEPENDENCIES.md#9-held-back-versions)). |
 | R-7 | Only JVM unit tests; no automated UI or device tests | Device behaviour is covered by the checklist in [8.1](#81-not-yet-verified-on-a-device). Instrumented tests would help in the long run. |
 | R-8 | The phone UI and the playback service share one process | Normal for Android media apps; the known crash vectors are fixed. |
 | R-9 | The Tailscale app isn't verified by its signing certificate before Tentacle sends it the connect request | The request carries no data and grants nothing. An impostor under Tailscale's package name would have to be sideloaded by the user, and would learn only that Tentacle wanted to connect. |

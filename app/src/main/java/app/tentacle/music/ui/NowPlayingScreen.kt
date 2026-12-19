@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -198,15 +199,17 @@ private fun SeekBar(player: Player, durationMs: Long, playing: Boolean) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val max = durationMs.coerceAtLeast(1L).toFloat()
     val shown = dragging ?: position.toFloat().coerceIn(0f, max)
+    // A new state per track length: SliderState's range is fixed, so it can't follow a song change.
+    val sliderState = remember(max) { SliderState(value = shown, trackRange = 0f..max) }
+    sliderState.value = shown
     Column(Modifier.fillMaxWidth()) {
         Slider(
-            value = shown,
+            state = sliderState,
             onValueChange = { dragging = it },
             onValueChangeFinished = {
                 dragging?.let { player.seekTo(it.toLong()) }
                 dragging = null
             },
-            valueRange = 0f..max,
             enabled = durationMs > 0,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
